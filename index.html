@@ -217,6 +217,8 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function dataURLtoBlob(dataurl) { var arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1], bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n); while(n--){ u8arr[n] = bstr.charCodeAt(n); } return new Blob([u8arr], {type:mime}); }
 
         let scene, camera, renderer, composer, mainGroup, particleSystem=[], photoMeshGroup=new THREE.Group(), snowInstancedMesh, snowDummy=new THREE.Object3D(), snowData=[], clock=new THREE.Clock(), bgmAudio=new Audio(); bgmAudio.loop=true; let isMusicPlaying=false;
+        // 内置默认背景音乐（多文件版为相对路径，单文件版为 data URL，构建时替换）
+        const DEFAULT_BGM = './music/bgm.mp3';
 
         async function init() {
             if (EXPORTED_DATA) {
@@ -237,8 +239,21 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 const ps=await loadPhotosFromDB(); 
                 if(ps?.length>0){ photoMeshGroup.clear(); particleSystem=particleSystem.filter(p=>p.type!=='PHOTO'); ps.forEach(i=>createPhotoTexture(i.data, i.id)); } 
                 
-                const ms=await loadMusicFromDB(); 
-                if(ms){ bgmAudio.src=URL.createObjectURL(ms); if(EXPORTED_DATA) { document.body.addEventListener('click', () => { if(!isMusicPlaying) toggleMusicPlay(); }, { once: true }); } updatePlayBtnUI(false); } 
+                const ms=await loadMusicFromDB();
+                if(ms){ bgmAudio.src=URL.createObjectURL(ms); }
+                else if(DEFAULT_BGM){ bgmAudio.src=DEFAULT_BGM; }
+                bgmAudio.volume=0.5;
+                if(bgmAudio.src){
+                    updatePlayBtnUI(false);
+                    // 浏览器禁止无交互自动播放：首次点击/按键时启动
+                    const __kickBgm=()=>{
+                        if(bgmAudio.src && !isMusicPlaying) bgmAudio.play().then(()=>{isMusicPlaying=true;updatePlayBtnUI(true);}).catch(()=>{});
+                        window.removeEventListener('pointerdown',__kickBgm);
+                        window.removeEventListener('keydown',__kickBgm);
+                    };
+                    window.addEventListener('pointerdown',__kickBgm);
+                    window.addEventListener('keydown',__kickBgm);
+                }
             } catch(e){console.warn(e);}
             
             initDraggableTitle();
